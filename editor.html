@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZOZAYA'S 50 — Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<style>
+  :root{
+    --black:#000000;
+    --panel:#0f0f0f;
+    --panel-2:#161616;
+    --white:#f5f5f5;
+    --muted:#8a8a8a;
+    --muted-2:#4a4a4a;
+    --red:#e50914;
+    --green:#2ecc71;
+    --line: rgba(245,245,245,0.10);
+    --line-strong: rgba(245,245,245,0.22);
+    --font-display: 'Bebas Neue', 'Arial Narrow', sans-serif;
+    --font-body: 'Inter', -apple-system, sans-serif;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; background:var(--black); color:var(--white); font-family:var(--font-body); -webkit-font-smoothing:antialiased; }
+  a{ color:inherit; }
+  button{ font-family:var(--font-body); }
+
+  /* ===== GATE ===== */
+  #gate{
+    position:fixed; inset:0; background:var(--black); z-index:1000;
+    display:flex; align-items:center; justify-content:center; flex-direction:column; gap:16px;
+  }
+  #gate.hidden{ display:none; }
+  #gate h1{ font-family:var(--font-display); font-size:42px; letter-spacing:1px; margin:0; }
+  #gate input{
+    background:var(--panel); border:1px solid var(--line-strong); color:var(--white);
+    padding:12px 16px; font-size:15px; width:240px; text-align:center;
+  }
+  #gate button{
+    background:var(--red); color:var(--white); border:none; padding:12px 24px;
+    font-size:13px; letter-spacing:.1em; text-transform:uppercase; cursor:pointer;
+  }
+  #gate .hint{ font-size:11px; color:var(--muted); max-width:320px; text-align:center; line-height:1.5; }
+
+  /* ===== LAYOUT ===== */
+  .app{ display:none; min-height:100vh; }
+  .app.show{ display:block; }
+
+  header.topbar{
+    position:sticky; top:0; z-index:50;
+    background:rgba(0,0,0,.92); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line);
+    padding:16px 24px;
+    display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  }
+  .brand{ display:flex; align-items:baseline; gap:10px; }
+  .brand h1{ font-family:var(--font-display); font-size:26px; margin:0; letter-spacing:.5px; }
+  .brand .accent{ color:var(--red); }
+  .brand .tag{ font-size:10px; letter-spacing:.25em; text-transform:uppercase; color:var(--muted); }
+
+  .topbar-actions{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .btn{
+    background:transparent; border:1px solid var(--line-strong); color:var(--white);
+    padding:9px 14px; font-size:11.5px; letter-spacing:.06em; text-transform:uppercase;
+    cursor:pointer; transition:all .15s ease; white-space:nowrap;
+  }
+  .btn:hover{ border-color:var(--red); color:var(--red); }
+  .btn:disabled{ opacity:.3; cursor:not-allowed; }
+  .btn.primary{ background:var(--red); border-color:var(--red); color:var(--white); }
+  .btn.primary:hover{ background:#c40712; color:var(--white); }
+  .btn.small{ padding:6px 10px; font-size:10px; }
+
+  .toolbar{
+    padding:16px 24px; display:flex; gap:14px; flex-wrap:wrap; align-items:center;
+    border-bottom:1px solid var(--line);
+  }
+  .search-box{
+    flex:1 1 220px; background:var(--panel); border:1px solid var(--line-strong);
+    padding:9px 14px; color:var(--white); font-size:13px; max-width:320px;
+  }
+  .search-box::placeholder{ color:var(--muted); }
+  .filter-tabs{ display:flex; gap:6px; }
+  .filter-tab{
+    background:transparent; border:1px solid var(--line-strong); color:var(--muted);
+    padding:8px 14px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; cursor:pointer;
+  }
+  .filter-tab.active{ background:var(--white); color:var(--black); border-color:var(--white); }
+
+  .status-bar{
+    padding:10px 24px; font-size:11px; color:var(--muted); letter-spacing:.05em;
+    border-bottom:1px solid var(--line);
+  }
+  .status-bar span{ color:var(--white); }
+
+  .columns{
+    display:grid; grid-template-columns:1fr 1fr; gap:0;
+  }
+  @media (max-width:900px){ .columns{ grid-template-columns:1fr; } }
+
+  .column{
+    padding:22px 24px; min-height:300px;
+  }
+  .column + .column{ border-left:1px solid var(--line); }
+  @media (max-width:900px){ .column + .column{ border-left:none; border-top:1px solid var(--line); } }
+
+  .col-head{
+    display:flex; align-items:baseline; justify-content:space-between; margin-bottom:16px;
+  }
+  .col-title{ font-family:var(--font-display); font-size:20px; letter-spacing:.5px; }
+  .col-title.top50{ color:var(--red); }
+  .col-count{ font-size:11px; color:var(--muted); }
+
+  .drop-zone-hint{
+    font-size:11px; color:var(--muted-2); text-align:center; padding:10px; border:1px dashed var(--line-strong);
+    margin-bottom:12px;
+  }
+  .drop-zone-hint.drag-over{ border-color:var(--red); color:var(--red); }
+
+  .movie-list{ list-style:none; margin:0; padding:0; min-height:60px; }
+  .movie-list.empty::before{
+    content:'Sin películas aquí todavía.';
+    display:block; color:var(--muted-2); font-size:12px; font-style:italic; padding:20px 0; text-align:center;
+  }
+
+  .movie-card{
+    display:grid; grid-template-columns:34px 44px 1fr auto; gap:12px; align-items:center;
+    background:var(--panel); border:1px solid var(--line); padding:8px 10px; margin-bottom:6px;
+    cursor:grab;
+  }
+  .movie-card.sortable-ghost{ opacity:.25; }
+  .movie-card.sortable-chosen{ border-color:var(--red); box-shadow:0 8px 24px rgba(0,0,0,.5); transform:scale(1.01); }
+  .movie-card.sortable-drag{ cursor:grabbing; }
+
+  .card-rank{ font-family:var(--font-display); font-size:17px; color:var(--muted); text-align:center; }
+  .movie-list[data-status="top50"] .card-rank{ color:var(--red); }
+
+  .card-poster{
+    width:44px; height:64px; object-fit:cover; background:var(--panel-2); border:1px solid var(--line);
+    flex-shrink:0;
+  }
+  .card-poster.placeholder{
+    display:flex; align-items:center; justify-content:center; color:var(--muted-2); font-size:8px;
+    text-transform:uppercase; letter-spacing:.05em; text-align:center;
+  }
+
+  .card-info{ min-width:0; cursor:pointer; }
+  .card-title{ font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card-title.untitled{ color:var(--muted); font-style:italic; font-weight:400; }
+  .card-meta{ font-size:11px; color:var(--muted); }
+
+  .card-controls{ display:flex; align-items:center; gap:4px; }
+  .icon-btn{
+    background:transparent; border:1px solid var(--line); color:var(--white);
+    width:26px; height:26px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:12px; padding:0;
+  }
+  .icon-btn:hover{ border-color:var(--red); color:var(--red); }
+  .icon-btn:disabled{ opacity:.2; cursor:not-allowed; }
+  .icon-btn.danger:hover{ border-color:var(--red); background:var(--red); color:var(--white); }
+  .icon-btn.move-btn{ font-size:11px; }
+
+  .add-card-btn{
+    width:100%; padding:14px; margin-top:8px; background:transparent;
+    border:1px dashed var(--line-strong); color:var(--muted); cursor:pointer;
+    font-size:11px; letter-spacing:.1em; text-transform:uppercase;
+  }
+  .add-card-btn:hover{ border-color:var(--red); color:var(--red); }
+
+  /* ===== MODAL ===== */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:200;
+    display:none; align-items:center; justify-content:center; padding:20px;
+  }
+  .modal-overlay.show{ display:flex; }
+  .modal{
+    background:var(--panel); border:1px solid var(--line-strong); width:100%; max-width:440px;
+    max-height:90vh; overflow-y:auto; padding:26px;
+  }
+  .modal h2{ font-family:var(--font-display); font-size:22px; margin:0 0 18px; letter-spacing:.5px; }
+  .field{ margin-bottom:14px; }
+  .field label{ display:block; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
+  .field input[type="text"], .field input[type="number"], .field textarea{
+    width:100%; background:var(--panel-2); border:1px solid var(--line-strong); color:var(--white);
+    padding:9px 12px; font-size:13px; font-family:var(--font-body);
+  }
+  .field textarea{ resize:vertical; min-height:60px; }
+  .poster-upload{
+    display:flex; gap:12px; align-items:center;
+  }
+  .poster-preview{
+    width:70px; height:100px; background:var(--panel-2); border:1px solid var(--line-strong);
+    object-fit:cover; flex-shrink:0;
+  }
+  .poster-preview.placeholder{ display:flex; align-items:center; justify-content:center; color:var(--muted-2); font-size:9px; text-align:center; }
+  .file-input-label{
+    border:1px solid var(--line-strong); padding:8px 14px; font-size:11px; letter-spacing:.08em;
+    text-transform:uppercase; cursor:pointer; color:var(--muted);
+  }
+  .file-input-label:hover{ border-color:var(--red); color:var(--red); }
+  .modal-actions{ display:flex; justify-content:space-between; gap:10px; margin-top:22px; }
+
+  /* ===== BULK DROP ===== */
+  .bulk-drop{
+    border:1px dashed var(--line-strong); padding:30px; text-align:center; margin:20px 24px;
+    color:var(--muted); font-size:12px;
+  }
+  .bulk-drop.drag-over{ border-color:var(--red); color:var(--red); background:rgba(229,9,20,.05); }
+
+  /* ===== TOAST ===== */
+  #toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--white); color:var(--black); padding:10px 20px; font-size:12px; font-weight:600;
+    opacity:0; pointer-events:none; transition:all .25s ease; z-index:300;
+  }
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* ===== PREVIEW MODAL ===== */
+  #previewOverlay .modal{ max-width:900px; padding:0; }
+  #previewFrame{ width:100%; height:80vh; border:none; background:#000; }
+  .preview-head{ display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line); }
+  .preview-head h2{ margin:0; font-size:18px; }
+
+  #fileInputSingle, #fileInputBulk{ display:none; }
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <h1>ZOZAYA'S <span style="color:var(--red)">50</span> — Editor</h1>
+  <input type="password" id="gateInput" placeholder="Contraseña" autocomplete="off">
+  <button id="gateBtn">Entrar</button>
+  <div class="hint">Herramienta privada. No es seguridad real — solo evita accesos casuales. Contraseña por defecto: <strong>zozaya</strong> (cámbiala en el código, variable EDITOR_PASSWORD).</div>
+</div>
+
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>ZOZAYA'S <span class="accent">50</span></h1>
+      <span class="tag">Editor</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn" id="undoBtn" title="Deshacer (Ctrl+Z)">↶ Undo</button>
+      <button class="btn" id="redoBtn" title="Rehacer (Ctrl+Shift+Z)">↷ Redo</button>
+      <button class="btn" id="previewBtn">Preview</button>
+      <button class="btn" id="exportJsonBtn">Export JSON</button>
+      <button class="btn" id="exportCsvBtn">Export CSV</button>
+      <label class="btn" style="cursor:pointer;">Import JSON<input type="file" id="importJsonInput" accept="application/json" style="display:none;"></label>
+      <button class="btn primary" id="publishBtn">Publish →</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <input type="text" class="search-box" id="searchBox" placeholder="Buscar película o director...">
+    <div class="filter-tabs">
+      <button class="filter-tab active" data-filter="all">All</button>
+      <button class="filter-tab" data-filter="top50">Top 50</button>
+      <button class="filter-tab" data-filter="candidate">Candidates</button>
+    </div>
+    <button class="btn" id="addMovieBtn">+ Add Movie</button>
+  </div>
+
+  <div class="status-bar">
+    <span id="totalCount">0</span> películas totales · <span id="top50Count">0</span>/50 en Top 50 · <span id="candCount">0</span> candidatas
+  </div>
+
+  <div class="bulk-drop" id="bulkDrop">Arrastra aquí varios posters (JPG/PNG/WEBP) para crear películas nuevas en Candidates de una sola vez</div>
+
+  <div class="columns">
+    <div class="column" data-panel="candidate">
+      <div class="col-head">
+        <span class="col-title">Candidates</span>
+        <span class="col-count" id="candColCount">0 films</span>
+      </div>
+      <ol class="movie-list" id="candidateList" data-status="candidate"></ol>
+    </div>
+    <div class="column" data-panel="top50">
+      <div class="col-head">
+        <span class="col-title top50">Top 50</span>
+        <span class="col-count" id="top50ColCount">0 films</span>
+      </div>
+      <ol class="movie-list" id="top50List" data-status="top50"></ol>
+    </div>
+  </div>
+</div>
+
+<!-- MOVIE MODAL -->
+<div class="modal-overlay" id="movieModal">
+  <div class="modal">
+    <h2 id="modalTitle">Add Movie</h2>
+    <div class="field">
+      <label>Poster</label>
+      <div class="poster-upload">
+        <div class="poster-preview placeholder" id="posterPreview">No poster</div>
+        <label class="file-input-label">Upload<input type="file" id="fileInputSingle" accept="image/jpeg,image/jpg,image/png,image/webp"></label>
+      </div>
+    </div>
+    <div class="field"><label>Title</label><input type="text" id="fTitle"></div>
+    <div class="field"><label>Original Title (opcional)</label><input type="text" id="fOriginalTitle"></div>
+    <div style="display:flex; gap:12px;">
+      <div class="field" style="flex:1;"><label>Year</label><input type="text" id="fYear"></div>
+      <div class="field" style="flex:2;"><label>Director</label><input type="text" id="fDirector"></div>
+    </div>
+    <div class="field"><label>Description (opcional)</label><textarea id="fDescription"></textarea></div>
+    <div class="field"><label>Joaquín's Note (opcional)</label><textarea id="fNote"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn danger" id="deleteMovieBtn" style="display:none;">Delete</button>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn" id="cancelModalBtn">Cancel</button>
+        <button class="btn primary" id="saveMovieBtn">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PREVIEW MODAL -->
+<div class="modal-overlay" id="previewOverlay">
+  <div class="modal">
+    <div class="preview-head">
+      <h2>Preview — Public Page</h2>
+      <button class="btn small" id="closePreviewBtn">Close</button>
+    </div>
+    <iframe id="previewFrame"></iframe>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const EDITOR_PASSWORD = 'zozaya';
+const DB_NAME = 'zozayas50-editor';
+const DB_VERSION = 1;
+const STORE = 'movies';
+const HISTORY_LIMIT = 30;
+
+let db;
+let movies = {};              // id -> movie object
+let order = { candidate: [], top50: [] };
+let historyStack = [];
+let redoStack = [];
+let currentFilter = 'all';
+let searchTerm = '';
+let editingId = null;
+let bulkFilesBuffer = [];
+
+/* ============ GATE ============ */
+document.getElementById('gateBtn').addEventListener('click', tryGate);
+document.getElementById('gateInput').addEventListener('keydown', e => { if(e.key === 'Enter') tryGate(); });
+function tryGate(){
+  const val = document.getElementById('gateInput').value;
+  if(val === EDITOR_PASSWORD){
+    sessionStorage.setItem('zozayas50-editor-auth', '1');
+    document.getElementById('gate').classList.add('hidden');
+    document.getElementById('app').classList.add('show');
+    boot();
+  }else{
+    document.getElementById('gateInput').style.borderColor = 'var(--red)';
+  }
+}
+if(sessionStorage.getItem('zozayas50-editor-auth') === '1'){
+  document.getElementById('gate').classList.add('hidden');
+  document.getElementById('app').classList.add('show');
+  boot();
+}
+
+/* ============ IndexedDB ============ */
+function openDB(){
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const database = req.result;
+      if(!database.objectStoreNames.contains(STORE)){
+        database.createObjectStore(STORE, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbGetAll(){
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const store = tx.objectStore(STORE);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbPutAll(list){
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    list.forEach(m => store.put(m));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function dbClearAndPutAll(list){
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    store.clear();
+    list.forEach(m => store.put(m));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function dbDelete(id){
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/* ============ BOOT ============ */
+async function boot(){
+  db = await openDB();
+  const list = await dbGetAll();
+  movies = {};
+  order.candidate = [];
+  order.top50 = [];
+  list.sort((a,b) => a.sortIndex - b.sortIndex);
+  list.forEach(m => {
+    movies[m.id] = m;
+    order[m.status].push(m.id);
+  });
+  render();
+  bindGlobalEvents();
+}
+
+function uid(){
+  return 'm_' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+}
+
+/* ============ HISTORY / UNDO ============ */
+function snapshot(){
+  return JSON.stringify({ movies, order });
+}
+function pushHistory(){
+  historyStack.push(snapshot());
+  if(historyStack.length > HISTORY_LIMIT) historyStack.shift();
+  redoStack = [];
+  updateUndoButtons();
+}
+function undo(){
+  if(!historyStack.length) return;
+  redoStack.push(snapshot());
+  const prev = JSON.parse(historyStack.pop());
+  movies = prev.movies; order = prev.order;
+  persistAll();
+  render();
+  updateUndoButtons();
+  toast('Deshecho');
+}
+function redo(){
+  if(!redoStack.length) return;
+  historyStack.push(snapshot());
+  const next = JSON.parse(redoStack.pop());
+  movies = next.movies; order = next.order;
+  persistAll();
+  render();
+  updateUndoButtons();
+  toast('Rehecho');
+}
+function updateUndoButtons(){
+  document.getElementById('undoBtn').disabled = !historyStack.length;
+  document.getElementById('redoBtn').disabled = !redoStack.length;
+}
+
+async function persistAll(){
+  const all = [];
+  ['candidate','top50'].forEach(status => {
+    order[status].forEach((id, idx) => {
+      const m = movies[id];
+      m.status = status;
+      m.sortIndex = idx;
+      all.push(m);
+    });
+  });
+  await dbClearAndPutAll(all);
+}
+
+/* ============ RENDER ============ */
+function matchesFilter(m){
+  if(currentFilter !== 'all' && m.status !== currentFilter) return false;
+  if(searchTerm){
+    const t = searchTerm.toLowerCase();
+    return (m.title||'').toLowerCase().includes(t) || (m.director||'').toLowerCase().includes(t);
+  }
+  return true;
+}
+
+function render(){
+  renderColumn('candidate', document.getElementById('candidateList'));
+  renderColumn('top50', document.getElementById('top50List'));
+  document.getElementById('candColCount').textContent = order.candidate.length + ' films';
+  document.getElementById('top50ColCount').textContent = order.top50.length + ' / 50 films';
+  document.getElementById('totalCount').textContent = order.candidate.length + order.top50.length;
+  document.getElementById('top50Count').textContent = order.top50.length;
+  document.getElementById('candCount').textContent = order.candidate.length;
+}
+
+function renderColumn(status, el){
+  el.innerHTML = '';
+  const ids = order[status];
+  let visibleCount = 0;
+  ids.forEach((id, idx) => {
+    const m = movies[id];
+    if(!matchesFilter(m)) return;
+    visibleCount++;
+    el.appendChild(buildCard(m, idx, status));
+  });
+  el.classList.toggle('empty', visibleCount === 0);
+  initSortable(el, status);
+}
+
+function buildCard(m, idx, status){
+  const li = document.createElement('li');
+  li.className = 'movie-card';
+  li.dataset.id = m.id;
+
+  const posterEl = m.poster
+    ? `<img class="card-poster" src="${m.poster}" alt="">`
+    : `<div class="card-poster placeholder">NO IMG</div>`;
+
+  const untitled = !m.title;
+
+  li.innerHTML = `
+    <span class="card-rank">${String(idx+1).padStart(2,'0')}</span>
+    ${posterEl}
+    <div class="card-info" data-action="edit">
+      <div class="card-title ${untitled ? 'untitled' : ''}">${escapeHtml(m.title) || 'Untitled — click para editar'}</div>
+      <div class="card-meta">${escapeHtml(m.year||'')}${m.director ? ' · ' + escapeHtml(m.director) : ''}</div>
+    </div>
+    <div class="card-controls">
+      <button class="icon-btn move-btn" data-action="up" title="Subir">↑</button>
+      <button class="icon-btn move-btn" data-action="down" title="Bajar">↓</button>
+      <button class="icon-btn" data-action="toggle" title="${status==='top50' ? 'Mover a Candidates' : 'Mover a Top 50'}">${status==='top50' ? '←' : '→'}</button>
+      <button class="icon-btn danger" data-action="delete" title="Eliminar">✕</button>
+    </div>
+  `;
+
+  li.querySelector('[data-action="edit"]').addEventListener('click', () => openEditModal(m.id));
+  li.querySelector('[data-action="up"]').addEventListener('click', () => moveOne(m.id, status, -1));
+  li.querySelector('[data-action="down"]').addEventListener('click', () => moveOne(m.id, status, 1));
+  li.querySelector('[data-action="toggle"]').addEventListener('click', () => toggleStatus(m.id, status));
+  li.querySelector('[data-action="delete"]').addEventListener('click', () => deleteMovie(m.id));
+
+  return li;
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str || '';
+  return d.innerHTML;
+}
+
+/* ============ SORTABLE (drag & drop) ============ */
+let sortableInstances = {};
+function initSortable(el, status){
+  if(sortableInstances[status]) sortableInstances[status].destroy();
+  sortableInstances[status] = new Sortable(el, {
+    group: 'movies',
+    animation: 180,
+    ghostClass: 'sortable-ghost',
+    chosenClass: 'sortable-chosen',
+    dragClass: 'sortable-drag',
+    delay: 80,
+    delayOnTouchOnly: true,
+    onStart: () => { pendingDragHistory = true; },
+    onEnd: (evt) => {
+      handleDragEnd(evt, status);
+    }
+  });
+}
+let pendingDragHistory = false;
+
+function handleDragEnd(evt, fromStatus){
+  const id = evt.item.dataset.id;
+  const toEl = evt.to;
+  const toStatus = toEl.dataset.status;
+
+  if(pendingDragHistory){ pushHistory(); pendingDragHistory = false; }
+
+  // Remove from source order
+  order[fromStatus] = order[fromStatus].filter(x => x !== id);
+  if(fromStatus !== toStatus){
+    order[toStatus] = order[toStatus].filter(x => x !== id);
+  }
+  // Insert at new visual index within target column
+  const domIds = Array.from(toEl.children).map(c => c.dataset.id);
+  order[toStatus] = domIds;
+  if(fromStatus !== toStatus){
+    movies[id].status = toStatus;
+  }
+
+  persistAll();
+  render();
+}
+
+/* ============ ACTIONS ============ */
+function moveOne(id, status, dir){
+  pushHistory();
+  const arr = order[status];
+  const i = arr.indexOf(id);
+  const j = i + dir;
+  if(j < 0 || j >= arr.length) return;
+  [arr[i], arr[j]] = [arr[j], arr[i]];
+  persistAll();
+  render();
+}
+
+function toggleStatus(id, fromStatus){
+  pushHistory();
+  const toStatus = fromStatus === 'top50' ? 'candidate' : 'top50';
+  order[fromStatus] = order[fromStatus].filter(x => x !== id);
+  order[toStatus].push(id);
+  movies[id].status = toStatus;
+  persistAll();
+  render();
+  toast(toStatus === 'top50' ? 'Movida a Top 50' : 'Movida a Candidates');
+}
+
+function deleteMovie(id){
+  if(!confirm('¿Eliminar esta película permanentemente?')) return;
+  pushHistory();
+  const m = movies[id];
+  order[m.status] = order[m.status].filter(x => x !== id);
+  delete movies[id];
+  dbDelete(id);
+  render();
+  toast('Eliminada');
+}
+
+/* ============ ADD / EDIT MODAL ============ */
+const modal = document.getElementById('movieModal');
+document.getElementById('addMovieBtn').addEventListener('click', () => openAddModal());
+document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+
+function openAddModal(prefillPoster){
+  editingId = null;
+  document.getElementById('modalTitle').textContent = 'Add Movie';
+  document.getElementById('deleteMovieBtn').style.display = 'none';
+  ['fTitle','fOriginalTitle','fYear','fDirector','fDescription','fNote'].forEach(id => document.getElementById(id).value = '');
+  setPosterPreview(prefillPoster || '');
+  modal.classList.add('show');
+}
+
+function openEditModal(id){
+  editingId = id;
+  const m = movies[id];
+  document.getElementById('modalTitle').textContent = 'Edit Movie';
+  document.getElementById('deleteMovieBtn').style.display = '';
+  document.getElementById('fTitle').value = m.title || '';
+  document.getElementById('fOriginalTitle').value = m.originalTitle || '';
+  document.getElementById('fYear').value = m.year || '';
+  document.getElementById('fDirector').value = m.director || '';
+  document.getElementById('fDescription').value = m.description || '';
+  document.getElementById('fNote').value = m.joaquinNote || '';
+  setPosterPreview(m.poster || '');
+  modal.classList.add('show');
+}
+
+function closeModal(){
+  modal.classList.remove('show');
+  editingId = null;
+}
+
+function setPosterPreview(dataUrl){
+  const el = document.getElementById('posterPreview');
+  if(dataUrl){
+    el.className = 'poster-preview';
+    el.innerHTML = '';
+    el.style.backgroundImage = `url('${dataUrl}')`;
+    el.style.backgroundSize = 'cover';
+    el.style.backgroundPosition = 'center';
+    el.dataset.value = dataUrl;
+  }else{
+    el.className = 'poster-preview placeholder';
+    el.style.backgroundImage = '';
+    el.textContent = 'No poster';
+    el.dataset.value = '';
+  }
+}
+
+document.getElementById('fileInputSingle').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  fileToDataUrl(file).then(setPosterPreview);
+});
+
+function fileToDataUrl(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('saveMovieBtn').addEventListener('click', () => {
+  const title = document.getElementById('fTitle').value.trim();
+  const originalTitle = document.getElementById('fOriginalTitle').value.trim();
+  const year = document.getElementById('fYear').value.trim();
+  const director = document.getElementById('fDirector').value.trim();
+  const description = document.getElementById('fDescription').value.trim();
+  const joaquinNote = document.getElementById('fNote').value.trim();
+  const poster = document.getElementById('posterPreview').dataset.value || '';
+
+  pushHistory();
+
+  if(editingId){
+    const m = movies[editingId];
+    Object.assign(m, { title, originalTitle, year, director, description, joaquinNote, poster });
+  }else{
+    const id = uid();
+    movies[id] = { id, title, originalTitle, year, director, description, joaquinNote, poster, status:'candidate', sortIndex: order.candidate.length };
+    order.candidate.push(id);
+  }
+  persistAll();
+  render();
+  closeModal();
+  toast('Guardado');
+});
+
+document.getElementById('deleteMovieBtn').addEventListener('click', () => {
+  if(editingId) deleteMovie(editingId);
+  closeModal();
+});
+
+/* ============ BULK POSTER DROP ============ */
+const bulkDrop = document.getElementById('bulkDrop');
+['dragenter','dragover'].forEach(evt => bulkDrop.addEventListener(evt, e => {
+  e.preventDefault(); bulkDrop.classList.add('drag-over');
+}));
+['dragleave','drop'].forEach(evt => bulkDrop.addEventListener(evt, e => {
+  e.preventDefault(); bulkDrop.classList.remove('drag-over');
+}));
+bulkDrop.addEventListener('drop', async (e) => {
+  const files = Array.from(e.dataTransfer.files).filter(f => /image\/(jpeg|jpg|png|webp)/.test(f.type));
+  if(!files.length) return;
+  pushHistory();
+  for(const file of files){
+    const dataUrl = await fileToDataUrl(file);
+    const id = uid();
+    movies[id] = { id, title:'', originalTitle:'', year:'', director:'', description:'', joaquinNote:'', poster:dataUrl, status:'candidate', sortIndex: order.candidate.length };
+    order.candidate.push(id);
+  }
+  persistAll();
+  render();
+  toast(files.length + ' poster(s) agregados a Candidates');
+});
+
+/* ============ SEARCH / FILTER ============ */
+document.getElementById('searchBox').addEventListener('input', (e) => {
+  searchTerm = e.target.value;
+  render();
+});
+document.querySelectorAll('.filter-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentFilter = tab.dataset.filter;
+    render();
+  });
+});
+
+/* ============ EXPORT / IMPORT ============ */
+function downloadFile(filename, content, mime){
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('exportJsonBtn').addEventListener('click', () => {
+  const payload = { movies, order, exportedAt: new Date().toISOString() };
+  downloadFile('zozayas50-backup.json', JSON.stringify(payload, null, 2), 'application/json');
+  toast('JSON exportado');
+});
+
+document.getElementById('exportCsvBtn').addEventListener('click', () => {
+  const rows = [['rank','status','title','year','director']];
+  ['top50','candidate'].forEach(status => {
+    order[status].forEach((id, idx) => {
+      const m = movies[id];
+      rows.push([status==='top50' ? idx+1 : '', status, m.title, m.year, m.director]);
+    });
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  downloadFile('zozayas50.csv', csv, 'text/csv');
+  toast('CSV exportado');
+});
+
+document.getElementById('importJsonInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  if(!confirm('Esto reemplazará tu ranking actual con el contenido del archivo. ¿Continuar?')) return;
+  const text = await file.text();
+  try{
+    const payload = JSON.parse(text);
+    pushHistory();
+    movies = payload.movies;
+    order = payload.order;
+    await persistAll();
+    render();
+    toast('Importado correctamente');
+  }catch(err){
+    alert('Archivo inválido.');
+  }
+  e.target.value = '';
+});
+
+/* ============ PUBLISH ============ */
+document.getElementById('publishBtn').addEventListener('click', () => {
+  const top50 = order.top50.slice(0,50).map((id, idx) => {
+    const m = movies[id];
+    return {
+      rank: idx+1, title:m.title||'', year:m.year||'', director:m.director||'',
+      poster:m.poster||'', description:m.description||'', note:m.joaquinNote||''
+    };
+  });
+  while(top50.length < 50){
+    top50.push({ rank: top50.length+1, title:'', year:'', director:'', poster:'', description:'', note:'' });
+  }
+  const js = `// Generado por el editor de ZOZAYA'S 50 — ${new Date().toISOString()}\n` +
+             `// Sube este archivo a tu repo (junto a index.html) reemplazando el anterior.\n` +
+             `window.ZOZAYAS50_DATA = ${JSON.stringify(top50, null, 2)};\n`;
+  downloadFile('data.js', js, 'application/javascript');
+  toast('data.js generado — súbelo a tu repo');
+});
+
+/* ============ PREVIEW ============ */
+document.getElementById('previewBtn').addEventListener('click', showPreview);
+document.getElementById('closePreviewBtn').addEventListener('click', () => {
+  document.getElementById('previewOverlay').classList.remove('show');
+});
+
+function showPreview(){
+  const top50 = order.top50.slice(0,50).map((id, idx) => {
+    const m = movies[id];
+    return { rank: idx+1, title:m.title||'', year:m.year||'', director:m.director||'', poster:m.poster||'', description:m.description||'', note:m.joaquinNote||'' };
+  });
+  while(top50.length < 50){
+    top50.push({ rank: top50.length+1, title:'', year:'', director:'', poster:'', description:'', note:'' });
+  }
+  const rows = top50.map(f => {
+    const empty = !f.title;
+    return `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(245,245,245,.1);">
+      <span style="font-family:'Bebas Neue';font-size:16px;color:${empty ? '#3d3d3d' : '#e50914'};width:30px;">${String(f.rank).padStart(2,'0')}</span>
+      <span style="font-size:13px;color:${empty ? '#6e6e6e' : '#f5f5f5'};font-style:${empty?'italic':'normal'};">${f.title || '—'}</span>
+      <span style="font-size:11px;color:#6e6e6e;margin-left:auto;">${f.year||''}</span>
+    </div>`;
+  }).join('');
+  const half = Math.ceil(rows.length ? top50.length/2 : 25);
+  const colA = top50.slice(0,25), colB = top50.slice(25,50);
+  const buildCol = (arr) => arr.map(f => {
+    const empty = !f.title;
+    return `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(245,245,245,.1);">
+      <span style="font-family:'Bebas Neue';font-size:16px;color:${empty ? '#3d3d3d' : '#e50914'};width:30px;">${String(f.rank).padStart(2,'0')}</span>
+      <span style="font-size:13px;color:${empty ? '#6e6e6e' : '#f5f5f5'};font-style:${empty?'italic':'normal'};">${f.title || '—'}</span>
+      <span style="font-size:11px;color:#6e6e6e;margin-left:auto;">${f.year||''}</span>
+    </div>`;
+  }).join('');
+  const html = `<html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter&display=swap" rel="stylesheet">
+  <style>body{background:#000;color:#f5f5f5;font-family:Inter,sans-serif;margin:0;padding:40px;}
+  h1{font-family:'Bebas Neue';font-size:64px;margin:0;}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:30px;}
+  </style></head><body>
+  <div style="font-size:10px;letter-spacing:.3em;color:#e50914;text-transform:uppercase;">A Personal Curation</div>
+  <h1>ZOZAYA'S <span style="color:#e50914">50</span></h1>
+  <div style="font-family:'Bebas Neue';font-size:22px;text-transform:uppercase;margin-top:8px;">50 Greatest Films of Joaquín Zozaya</div>
+  <div class="cols"><div>${buildCol(colA)}</div><div>${buildCol(colB)}</div></div>
+  </body></html>`;
+  document.getElementById('previewFrame').srcdoc = html;
+  document.getElementById('previewOverlay').classList.add('show');
+}
+
+/* ============ TOAST ============ */
+let toastTimer;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ============ GLOBAL EVENTS ============ */
+function bindGlobalEvents(){
+  document.getElementById('undoBtn').addEventListener('click', undo);
+  document.getElementById('redoBtn').addEventListener('click', redo);
+  document.addEventListener('keydown', (e) => {
+    if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){
+      e.preventDefault();
+      if(e.shiftKey) redo(); else undo();
+    }
+  });
+  updateUndoButtons();
+}
+</script>
+</body>
+</html>
